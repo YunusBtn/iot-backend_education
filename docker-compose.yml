@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: iot-db
+    environment:
+      POSTGRES_DB: iot
+      POSTGRES_USER: iot
+      POSTGRES_PASSWORD: iot
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iot -d iot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - iot-net
+
+  ml:
+    build: ../iot-ml
+    container_name: iot-ml
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import urllib.request,sys; sys.exit(0 if urllib.request.urlopen(\"http://localhost:5000/health\").status==200 else 1)'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - iot-net
+
+  backend:
+    build: .
+    container_name: iot-backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/iot
+      DB_USERNAME: iot
+      DB_PASSWORD: iot
+      ML_SERVICE_URL: http://ml:5000
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_started
+    networks:
+      - iot-net
+
+  frontend:
+    build: ../iot-frontend
+    container_name: iot-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    networks:
+      - iot-net
+
+volumes:
+  db_data:
+
+networks:
+  iot-net:
+    driver: bridge

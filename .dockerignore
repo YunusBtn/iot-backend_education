@@ -1,0 +1,10 @@
+.git
+.mvn
+target
+mvnw
+mvnw.cmd
+Dockerfile
+.dockerignore
+README.md
+*.iml
+.idea
